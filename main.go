@@ -31,6 +31,7 @@ func main() {
 	flag.Var(&inputFiles, "i", "path to the input CSV file (required, can be specified multiple times)")
 	outputFile := flag.String("o", "output.xlsx", "path to the output Excel file")
 	templateFile := flag.String("t", "", "path to the template Excel file")
+	delimiter := flag.String("d", ",", "CSV delimiter (e.g., ',' for comma, 'tab' for tab-separated values)")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage of %s:\n", os.Args[0])
@@ -87,6 +88,15 @@ func main() {
 
 		// Read the CSV data
 		reader := csv.NewReader(csvFile)
+		// Set the delimiter
+		actualDelimiter := rune((*delimiter)[0])
+		if *delimiter == "tab" || *delimiter == "tsv" {
+			actualDelimiter = '\t'
+		} else if len(*delimiter) != 1 {
+			log.Fatalf("Delimiter must be a single character or 'tab'/'tsv', got: %s", *delimiter)
+		}
+		reader.Comma = actualDelimiter
+
 		records, err := reader.ReadAll()
 		if err != nil {
 			log.Printf("Failed to read CSV data from %s: %s", inputFile, err)
