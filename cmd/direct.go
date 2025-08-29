@@ -1,4 +1,4 @@
-package main
+package cmd
 
 import (
 	"fmt"
@@ -8,33 +8,49 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
 	"github.com/xuri/excelize/v2"
+	"csv2excel/excel"
 )
 
-// arrayFlags is a custom flag type to handle multiple input files
-type arrayFlags []string
+var (
+	inputFiles   []string
+	outputFile   string
+	templateFile string
+	delimiter    string
+)
 
-func (i *arrayFlags) String() string {
-	return strings.Join(*i, ", ")
+var directCmd = &cobra.Command{
+	Use:   "direct",
+	Short: "Convert CSV files to Excel directly",
+	Long:  `Directly converts one or more CSV files into an Excel spreadsheet, with options for specifying output, template, and delimiter.`,
+	Run: func(cmd *cobra.Command, args []string) {
+		processDirectly(inputFiles, outputFile, templateFile, delimiter)
+	},
 }
 
-func (i *arrayFlags) Set(value string) error {
-	*i = append(*i, value)
-	return nil
+func init() {
+	rootCmd.AddCommand(directCmd)
+	directCmd.Flags().StringArrayVarP(&inputFiles, "input", "i", []string{}, "Path to input CSV file(s) (can be specified multiple times)")
+	directCmd.Flags().StringVarP(&outputFile, "output", "o", "output.xlsx", "Path to the output Excel file")
+	directCmd.Flags().StringVarP(&templateFile, "template", "t", "", "Path to the template Excel file")
+	directCmd.Flags().StringVarP(&delimiter, "delimiter", "d", ",", "CSV delimiter (e.g., ',' or 'tab')")
+	directCmd.MarkFlagRequired("input")
 }
 
 // processDirectly handles conversion using direct command-line arguments
-func processDirectly(inputFiles arrayFlags, outputFile, templateFile, delimiter string) {
+func processDirectly(inputFiles []string, outputFile, templateFile, delimiter string) {
 	var f *excelize.File
 	var isNewFile bool
+	var err error
 	// Check if the output file exists
-	if _, err := os.Stat(outputFile); os.IsNotExist(err) {
+	if _, err = os.Stat(outputFile); os.IsNotExist(err) {
 		isNewFile = true
 		// If not exists, create a new Excel file
 		if templateFile != "" {
 			// If template is provided, use it
 			// Check if template file exists
-			if _, err := os.Stat(templateFile); os.IsNotExist(err) {
+			if _, err = os.Stat(templateFile); os.IsNotExist(err) {
 				log.Fatalf("Template file %s does not exist: %s", templateFile, err)
 			}
 			f, err = excelize.OpenFile(templateFile)
@@ -90,7 +106,7 @@ func processDirectly(inputFiles arrayFlags, outputFile, templateFile, delimiter 
 		}
 
 		// Process CSV and write to Excel sheet
-		err = processCSVToSheet(f, csvFile, sheetName, actualDelimiter, false, inputFile) // Assuming no header for direct mode
+		err = excel.ProcessCSVToSheet(f, csvFile, sheetName, actualDelimiter, false, inputFile) // Assuming no header for direct mode
 		if err != nil {
 			log.Printf("Error processing %s: %s", inputFile, err)
 			continue

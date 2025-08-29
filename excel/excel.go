@@ -1,4 +1,4 @@
-package main
+package excel
 
 import (
 	"encoding/csv"
@@ -10,8 +10,8 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// processCSVToSheet handles reading CSV data and writing it to a specific Excel sheet.
-func processCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string) error {
+// ProcessCSVToSheet handles reading CSV data and writing it to a specific Excel sheet.
+func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string) error {
 	reader := csv.NewReader(csvFile)
 	reader.Comma = actualDelimiter
 

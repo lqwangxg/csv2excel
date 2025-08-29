@@ -1,4 +1,4 @@
-package main
+package cmd
 
 import (
 	"fmt"
@@ -6,8 +6,10 @@ import (
 	"log"
 	"os"
 
-	yaml "gopkg.in/yaml.v2"
+	"csv2excel/excel"
+	"github.com/spf13/cobra"
 	"github.com/xuri/excelize/v2"
+	"gopkg.in/yaml.v2"
 )
 
 // Config struct for YAML parsing
@@ -23,6 +25,23 @@ type Mapping struct {
 	Delimiter      string `yaml:"delimiter"`
 	FirstRowHeader bool   `yaml:"first_row_header"`
 	SheetName      string `yaml:"sheet_name"`
+}
+
+var configFile string
+
+var configCmd = &cobra.Command{
+	Use:   "config",
+	Short: "Convert CSV to Excel using a YAML config file",
+	Long:  `Processes CSV files into an Excel spreadsheet based on rules defined in a YAML configuration file.`,
+	Run: func(cmd *cobra.Command, args []string) {
+		processWithConfig(configFile)
+	},
+}
+
+func init() {
+	rootCmd.AddCommand(configCmd)
+	configCmd.Flags().StringVarP(&configFile, "file", "f", "", "path to the configuration YAML file (required)")
+	configCmd.MarkFlagRequired("file")
 }
 
 // processWithConfig handles conversion using a config.yaml file
@@ -79,7 +98,7 @@ func processWithConfig(configFile string) {
 		}
 
 		// Process CSV and write to Excel sheet
-		err = processCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
+		err = excel.ProcessCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
 		if err != nil {
 			log.Printf("Error processing %s: %s", mapping.CSVFile, err)
 			continue
