@@ -25,6 +25,7 @@ type Mapping struct {
 	Delimiter      string `yaml:"delimiter"`
 	FirstRowHeader bool   `yaml:"first_row_header"`
 	SheetName      string `yaml:"sheet_name"`
+	TableName      string `yaml:"table_name,omitempty"`
 }
 
 var configFile string
@@ -98,12 +99,65 @@ func processWithConfig(configFile string) {
 		}
 
 		// Process CSV and write to Excel sheet
-		err = excel.ProcessCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
+		startCell, endCell, err := excel.ProcessCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
 		if err != nil {
 			log.Printf("Error processing %s: %s", mapping.CSVFile, err)
 			continue
 		}
+
+		// Recreate table if a table name is provided
+		if mapping.TableName != "" && startCell != "" && endCell != "" {
+			var existingTable *excelize.Table
+			tables, err := f.GetTables(mapping.SheetName)
+			if err != nil {
+				log.Printf("Could not get tables for sheet %s: %s", mapping.SheetName, err)
+			} else {
+				for i, table := range tables {
+					if table.Name == mapping.TableName {
+						existingTable = &tables[i]
+						break
+					}
+				}
+			}
+
+			newRange := startCell + ":" + endCell
+
+			if existingTable != nil {
+				// Preserve properties and update the range
+				style := existingTable.StyleName
+				showFirstCol := existingTable.ShowFirstColumn
+				showLastCol := existingTable.ShowLastColumn
+				showRowStripes := existingTable.ShowRowStripes
+				showColStripes := existingTable.ShowColumnStripes
+
+				if err := f.DeleteTable(existingTable.Name); err != nil {
+					log.Printf("Could not delete table %s: %s", existingTable.Name, err)
+				}
+
+				table := excelize.Table{
+					Name:              mapping.TableName,
+					Range:             newRange,
+					StyleName:         style,
+					ShowFirstColumn:   showFirstCol,
+					ShowLastColumn:    showLastCol,
+					ShowRowStripes:    showRowStripes,
+					ShowColumnStripes: showColStripes,
+				}
+				if err := f.AddTable(mapping.SheetName, &table); err != nil {
+					log.Printf("Could not create table %s: %s", mapping.TableName, err)
+				}
+			} else {
+				// Create a new table if it doesn't exist
+				table := excelize.Table{Name: mapping.TableName, Range: newRange}
+				if err := f.AddTable(mapping.SheetName, &table); err != nil {
+					log.Printf("Could not create table %s: %s", mapping.TableName, err)
+				}
+			}
+		}
 	}
+
+	// Update linked values
+	f.UpdateLinkedValue()
 
 	// Save the Excel file
 	if err := f.SaveAs(cfg.Output); err != nil {

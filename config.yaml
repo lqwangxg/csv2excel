@@ -5,7 +5,9 @@ mappings:
     delimiter: ","
     first_row_header: true
     sheet_name: CommaData
+    table_name: CommaDataTable
   - csv_file: tab_input.csv
     delimiter: "tab"
     first_row_header: false
     sheet_name: TabData
+    table_name: TabDataTable

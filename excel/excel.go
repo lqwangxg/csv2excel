@@ -11,13 +11,13 @@ import (
 )
 
 // ProcessCSVToSheet handles reading CSV data and writing it to a specific Excel sheet.
-func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string) error {
+func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string) (string, string, error) {
 	reader := csv.NewReader(csvFile)
 	reader.Comma = actualDelimiter
 
 	records, err := reader.ReadAll()
 	if err != nil {
-		return fmt.Errorf("failed to read CSV data from %s: %w", csvFileName, err)
+		return "", "", fmt.Errorf("failed to read CSV data from %s: %w", csvFileName, err)
 	}
 
 	// Check if sheet exists
@@ -40,17 +40,7 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 					log.Printf("Failed to parse end cell coordinates for %s: %s", sheetName, err)
 				} else {
 					// Iterate from row 2 to max row and clear cells
-					// We need to get the max column from the sheet as well.
-					// excelize.GetCols returns an iterator for columns.
-					// Let's assume max column is 'Z' for now, or find a better way to get max column.
-					// A simpler way to clear is to use `RemoveRow` but that shifts rows up.
-					// The user wants to preserve the first row.
-					// Let's get the max column by iterating through the first row.
-					// Or, we can just clear a large enough range.
-					// Let's use the max column from the data we are writing, or a reasonable max.
-					// For now, let's assume a reasonable max column, say 100 (CV).
 					maxColToClear := 100 // A reasonable upper bound for columns to clear
-					// If we have records, we can use the max column from the records.
 					if len(records) > 0 && len(records[0]) > 0 {
 						maxColToClear = len(records[0])
 					}
@@ -72,14 +62,14 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 		// Sheet does not exist, create a new one
 		_, err = f.NewSheet(sheetName)
 		if err != nil {
-			return fmt.Errorf("failed to create new sheet %s for %s: %w", sheetName, csvFileName, err)
+			return "", "", fmt.Errorf("failed to create new sheet %s for %s: %w", sheetName, csvFileName, err)
 		}
 	}
 
 	// Set active sheet
 	index, _ := f.GetSheetIndex(sheetName)
 	if index == -1 {
-		return fmt.Errorf("sheet %s not found after creation/check", sheetName)
+		return "", "", fmt.Errorf("sheet %s not found after creation/check", sheetName)
 	}
 	f.SetActiveSheet(index)
 
@@ -99,6 +89,13 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 		excelStartRow = 2
 	}
 
+	if len(dataRows) == 0 {
+		return "", "", nil // No data to write
+	}
+
+	startCell, _ := excelize.CoordinatesToCellName(1, excelStartRow)
+	endCell, _ := excelize.CoordinatesToCellName(len(dataRows[0]), excelStartRow+len(dataRows)-1)
+
 	for i, row := range dataRows {
 		excelRow := excelStartRow + i // Excel rows are 1-indexed
 		for j, col := range row {
@@ -111,5 +108,5 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 		}
 	}
 
-	return nil
+	return startCell, endCell, nil
 }

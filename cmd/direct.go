@@ -106,7 +106,7 @@ func processDirectly(inputFiles []string, outputFile, templateFile, delimiter st
 		}
 
 		// Process CSV and write to Excel sheet
-		err = excel.ProcessCSVToSheet(f, csvFile, sheetName, actualDelimiter, false, inputFile) // Assuming no header for direct mode
+		_, _, err = excel.ProcessCSVToSheet(f, csvFile, sheetName, actualDelimiter, false, inputFile) // Assuming no header for direct mode
 		if err != nil {
 			log.Printf("Error processing %s: %s", inputFile, err)
 			continue
@@ -129,6 +129,9 @@ func processDirectly(inputFiles []string, outputFile, templateFile, delimiter st
 			}
 		}
 	}
+
+	// Update linked values
+	f.UpdateLinkedValue()
 
 	// Save the Excel file
 	if err := f.SaveAs(outputFile); err != nil {

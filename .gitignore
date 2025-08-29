@@ -1,3 +1,11 @@
 *.csv
 *.xlsx
 *.exe
+*.log
+*.bak
+*.old
+.vscode/
+bin/
+test/
+debug/
+release/
