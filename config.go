@@ -1,0 +1,95 @@
+package main
+
+import (
+	"fmt"
+	"io/ioutil"
+	"log"
+	"os"
+
+	yaml "gopkg.in/yaml.v2"
+	"github.com/xuri/excelize/v2"
+)
+
+// Config struct for YAML parsing
+type Config struct {
+	Template string    `yaml:"template"`
+	Output   string    `yaml:"output"`
+	Mappings []Mapping `yaml:"mappings"`
+}
+
+// Mapping struct for individual CSV to Sheet mapping
+type Mapping struct {
+	CSVFile        string `yaml:"csv_file"`
+	Delimiter      string `yaml:"delimiter"`
+	FirstRowHeader bool   `yaml:"first_row_header"`
+	SheetName      string `yaml:"sheet_name"`
+}
+
+// processWithConfig handles conversion using a config.yaml file
+func processWithConfig(configFile string) {
+	// Check if config file exists
+	if _, err := os.Stat(configFile); os.IsNotExist(err) {
+		log.Fatalf("Config file %s does not exist: %s", configFile, err)
+	}
+
+	// Read and parse config.yaml
+	configData, err := ioutil.ReadFile(configFile)
+	if err != nil {
+		log.Fatalf("Failed to read config file %s: %s", configFile, err)
+	}
+
+	var cfg Config
+	err = yaml.Unmarshal(configData, &cfg)
+	if err != nil {
+		log.Fatalf("Failed to parse config file %s: %s", configFile, err)
+	}
+
+	// Validate config fields
+	if cfg.Template == "" {
+		log.Fatalf("Template file path is required in config.yaml")
+	}
+	if cfg.Output == "" {
+		log.Fatalf("Output file path is required in config.yaml")
+	}
+
+	// Open the template Excel file
+	f, err := excelize.OpenFile(cfg.Template)
+	if err != nil {
+		log.Fatalf("Failed to open template Excel file %s: %s", cfg.Template, err)
+	}
+
+	// Process each mapping
+	for _, mapping := range cfg.Mappings {
+		// Open the CSV file
+		csvFile, err := os.Open(mapping.CSVFile)
+		if err != nil {
+			log.Printf("Failed to open CSV file %s: %s", mapping.CSVFile, err)
+			continue
+		}
+		defer csvFile.Close()
+
+		// Set the delimiter for this mapping
+		actualDelimiter := rune(',') // Default to comma
+		if mapping.Delimiter == "tab" || mapping.Delimiter == "tsv" {
+			actualDelimiter = '\t'
+		} else if len(mapping.Delimiter) == 1 {
+			actualDelimiter = rune(mapping.Delimiter[0])
+		} else if mapping.Delimiter != "" {
+			log.Printf("Invalid delimiter for %s: %s. Must be a single character or 'tab'/'tsv'. Using default comma.", mapping.CSVFile, mapping.Delimiter)
+		}
+
+		// Process CSV and write to Excel sheet
+		err = processCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
+		if err != nil {
+			log.Printf("Error processing %s: %s", mapping.CSVFile, err)
+			continue
+		}
+	}
+
+	// Save the Excel file
+	if err := f.SaveAs(cfg.Output); err != nil {
+		log.Fatalf("Failed to save Excel file: %s", err)
+	}
+
+	fmt.Println("Successfully converted CSV to Excel based on config!")
+}

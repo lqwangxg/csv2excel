@@ -1,6 +1,6 @@
 # CSV to Excel Converter
 
-This is a Go program that converts one or more CSV files into an Excel file, with each CSV file becoming a new sheet. It supports creating new Excel files, adding sheets to existing ones, and using an Excel template.
+This is a Go program that converts CSV files into an Excel file based on a configuration file. It loads CSV content into specified sheets within a template Excel file.
 
 ## Usage
 
@@ -12,37 +12,39 @@ go run main.go [flags]
 
 ### Flags:
 
-*   `-i <path>`: Path to an input CSV file. This flag can be specified multiple times to process multiple CSV files. If no `-i` flag is provided, it defaults to `input.csv`.
-*   `-o <path>`: Path to the output Excel file. Defaults to `output.xlsx`.
-*   `-t <path>`: Path to an Excel template file. If provided, and the output file specified by `-o` does not exist, the program will use this template to create the new Excel file. If the output file already exists, this flag is ignored.
+*   `-c <path>`: Path to the configuration YAML file. Defaults to `config.yaml`.
 
-### Examples:
+### Configuration File (`config.yaml` example):
 
-1.  **Basic Conversion (single CSV to new Excel):**
-    ```bash
-    go run main.go -i input.csv -o output.xlsx
-    ```
-    This will convert `input.csv` into `output.xlsx`, creating `output.xlsx` if it doesn't exist, and adding a sheet named `input`.
+The `config.yaml` file defines the overall process, including the template Excel file, the output Excel file, and the mappings between CSV files and the Excel sheets they should populate.
 
-2.  **Converting Multiple CSVs to a New Excel File:**
-    ```bash
-    go run main.go -i file1.csv -i file2.csv -o combined_output.xlsx
-    ```
-    This will create `combined_output.xlsx` (if it doesn't exist) and add two sheets named `file1` and `file2` (or `file1-timestamp`, `file2-timestamp` if names conflict).
+```yaml
+template: my_template.xlsx
+output: final_report.xlsx
+mappings:
+  - csv_file: data1.csv
+    delimiter: ","
+    first_row_header: true
+    sheet_name: SalesData
+  - csv_file: data2.csv
+    delimiter: "tab"
+    first_row_header: false
+    sheet_name: MarketingData
+```
 
-3.  **Adding a Sheet to an Existing Excel File:**
-    ```bash
-    go run main.go -i new_data.csv -o existing_file.xlsx
-    ```
-    This will open `existing_file.xlsx` and add a new sheet named `new_data` (or `new_data-timestamp` if a sheet with that name already exists).
+**Mapping Details:**
 
-4.  **Using an Excel Template for a New Excel File:**
-    ```bash
-    go run main.go -i data.csv -t my_template.xlsx -o new_report.xlsx
-    ```
-    If `new_report.xlsx` does not exist, it will be created based on `my_template.xlsx`, and a new sheet named `data` will be added to it.
+*   `csv_file`: Path to the input CSV file.
+*   `delimiter`: The delimiter used in the CSV file (e.g., `,` for comma, `tab` or `tsv` for tab-separated values). If not specified, defaults to comma.
+*   `first_row_header`: A boolean (`true` or `false`) indicating whether the first row of the CSV file should be treated as a header and skipped when writing data to the Excel sheet.
+*   `sheet_name`: The name of the sheet in the Excel file where the CSV content will be loaded. If the sheet already exists, its content will be overwritten.
 
-## Sheet Naming Convention:
+### Example:
 
-*   Sheets are named after the input CSV file (without the `.csv` extension).
-*   If a sheet with the same name already exists in the Excel file, a timestamp (`YYYYMMDDHHmmss`) will be appended to the sheet name to ensure uniqueness (e.g., `data-20250826143000`).
+To convert CSV files into an Excel report based on `config.yaml`:
+
+```bash
+go run main.go -c config.yaml
+```
+
+In this example, `config.yaml` would specify the `template` Excel file, the `output` Excel file, and the `mappings` for each CSV file, including their `delimiter` and `first_row_header` settings.
