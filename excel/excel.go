@@ -11,13 +11,13 @@ import (
 )
 
 // ProcessCSVToSheet handles reading CSV data and writing it to a specific Excel sheet.
-func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string) (string, string, error) {
+func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, actualDelimiter rune, firstRowHeader bool, csvFileName string, startRow int) error {
 	reader := csv.NewReader(csvFile)
 	reader.Comma = actualDelimiter
 
 	records, err := reader.ReadAll()
 	if err != nil {
-		return "", "", fmt.Errorf("failed to read CSV data from %s: %w", csvFileName, err)
+		return fmt.Errorf("failed to read CSV data from %s: %w", csvFileName, err)
 	}
 
 	// Check if sheet exists
@@ -62,14 +62,14 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 		// Sheet does not exist, create a new one
 		_, err = f.NewSheet(sheetName)
 		if err != nil {
-			return "", "", fmt.Errorf("failed to create new sheet %s for %s: %w", sheetName, csvFileName, err)
+			return fmt.Errorf("failed to create new sheet %s for %s: %w", sheetName, csvFileName, err)
 		}
 	}
 
 	// Set active sheet
 	index, _ := f.GetSheetIndex(sheetName)
 	if index == -1 {
-		return "", "", fmt.Errorf("sheet %s not found after creation/check", sheetName)
+		return fmt.Errorf("sheet %s not found after creation/check", sheetName)
 	}
 	f.SetActiveSheet(index)
 
@@ -84,17 +84,18 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 	}
 
 	// Determine the starting row in Excel
-	excelStartRow := 1 // Default to 1 if first_row_header is false
-	if sheetIndex != -1 { // If sheet existed, we preserve the first row
-		excelStartRow = 2
+	excelStartRow := 1
+	if startRow > 0 {
+		excelStartRow = startRow
+	} else {
+		if sheetIndex != -1 { // If sheet existed, we preserve the first row
+			excelStartRow = 2
+		}
 	}
 
 	if len(dataRows) == 0 {
-		return "", "", nil // No data to write
+		return nil // No data to write
 	}
-
-	startCell, _ := excelize.CoordinatesToCellName(1, excelStartRow)
-	endCell, _ := excelize.CoordinatesToCellName(len(dataRows[0]), excelStartRow+len(dataRows)-1)
 
 	for i, row := range dataRows {
 		excelRow := excelStartRow + i // Excel rows are 1-indexed
@@ -108,5 +109,5 @@ func ProcessCSVToSheet(f *excelize.File, csvFile *os.File, sheetName string, act
 		}
 	}
 
-	return startCell, endCell, nil
+	return nil
 }

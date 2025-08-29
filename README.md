@@ -1,3 +1,5 @@
+[简体中文](README_cn.md) | [日本語](README_jp.md)
+
 # CSV to Excel Converter
 
 This is a Go program that converts CSV files into an Excel file. It supports two modes of operation: direct conversion using command-line flags, and conversion based on a YAML configuration file.
@@ -70,7 +72,7 @@ To convert two CSV files (`data1.csv` and `data2.csv`) into a single Excel file 
 
 ## Config Mode
 
-The `config` command processes CSV files into an Excel spreadsheet based on rules defined in a YAML configuration file. This mode is ideal for more complex scenarios with multiple CSVs, different delimiters, and specific sheet names.
+The `config` command processes CSV files into an Excel spreadsheet based on rules defined in a YAML configuration file. This mode is ideal for more complex scenarios with multiple CSVs, different delimiters, and specific sheet names. If a sheet specified in the configuration does not exist in the template, it will be created automatically in the output Excel file.
 
 ### Usage
 
@@ -94,10 +96,18 @@ mappings:
     delimiter: ","
     first_row_header: true
     sheet_name: SalesData
+    headers:
+      - "A": "Product ID"
+      - "B": "Product Name"
+      - "C": "Sales"
   - csv_file: data2.csv
     delimiter: "tab"
     first_row_header: false
     sheet_name: MarketingData
+    headers:
+      - "A": "Campaign"
+      - "B": "Clicks"
+      - "C": "Impressions"
 ```
 
 **Mapping Details:**
@@ -105,7 +115,8 @@ mappings:
 *   `csv_file`: Path to the input CSV file.
 *   `delimiter`: The delimiter used in the CSV file (e.g., `,` for comma, `tab` or `tsv` for tab-separated values). If not specified, defaults to comma.
 *   `first_row_header`: A boolean (`true` or `false`) indicating whether the first row of the CSV file should be treated as a header and skipped when writing data to the Excel sheet.
-*   `sheet_name`: The name of the sheet in the Excel file where the CSV content will be loaded. If the sheet already exists, its content will be overwritten.
+*   `sheet_name`: The name of the sheet in the Excel file where the CSV content will be loaded. If the sheet already exists, its content will be overwritten. If the sheet does not exist, a new one will be created.
+*   `headers`: An optional list of maps, where each map defines a column letter and its corresponding header text (e.g., `- "A": "Column A Name"`). If provided, these headers will be written to the first row of the Excel sheet, and the CSV data will start from the second row.
 
 ### Example
 

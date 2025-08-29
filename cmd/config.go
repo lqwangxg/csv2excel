@@ -25,7 +25,7 @@ type Mapping struct {
 	Delimiter      string `yaml:"delimiter"`
 	FirstRowHeader bool   `yaml:"first_row_header"`
 	SheetName      string `yaml:"sheet_name"`
-	TableName      string `yaml:"table_name,omitempty"`
+	Headers        []map[string]string `yaml:"headers,omitempty"`
 }
 
 var configFile string
@@ -61,7 +61,7 @@ func processWithConfig(configFile string) {
 	var cfg Config
 	err = yaml.Unmarshal(configData, &cfg)
 	if err != nil {
-		log.Fatalf("Failed to parse config file %s: %s", configFile, err)
+		log.Fatalf("Failed to parse config file %s: %s. This error often means a field that should be a simple value (like 'csv_file: my_data.csv') is incorrectly structured as a map (e.g., 'csv_file:\n  path: my_data.csv'). Please check the structure of your YAML file.", configFile, err)
 	}
 
 	// Validate config fields
@@ -98,62 +98,36 @@ func processWithConfig(configFile string) {
 			log.Printf("Invalid delimiter for %s: %s. Must be a single character or 'tab'/'tsv'. Using default comma.", mapping.CSVFile, mapping.Delimiter)
 		}
 
-		// Process CSV and write to Excel sheet
-		startCell, endCell, err := excel.ProcessCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile)
+		// Determine startRow for CSV data
+		csvStartRow := 1 // Default
+		if len(mapping.Headers) > 0 {
+			csvStartRow = 2 // CSV data starts from row 2 if headers are provided
+		}
+
+		// Process CSV and write to Excel sheet (this ensures the sheet exists)
+		err = excel.ProcessCSVToSheet(f, csvFile, mapping.SheetName, actualDelimiter, mapping.FirstRowHeader, mapping.CSVFile, csvStartRow)
 		if err != nil {
 			log.Printf("Error processing %s: %s", mapping.CSVFile, err)
 			continue
 		}
 
-		// Recreate table if a table name is provided
-		if mapping.TableName != "" && startCell != "" && endCell != "" {
-			var existingTable *excelize.Table
-			tables, err := f.GetTables(mapping.SheetName)
-			if err != nil {
-				log.Printf("Could not get tables for sheet %s: %s", mapping.SheetName, err)
-			} else {
-				for i, table := range tables {
-					if table.Name == mapping.TableName {
-						existingTable = &tables[i]
-						break
+		// Now that the sheet is guaranteed to exist, write custom headers if provided
+		if len(mapping.Headers) > 0 {
+			for _, headerMap := range mapping.Headers {
+				for col, headerText := range headerMap {
+					cell := col + "1"
+					if err := f.SetCellValue(mapping.SheetName, cell, headerText); err != nil {
+						log.Printf("Failed to set header for cell %s: %s", cell, err)
 					}
 				}
 			}
-
-			newRange := startCell + ":" + endCell
-
-			if existingTable != nil {
-				// Preserve properties and update the range
-				style := existingTable.StyleName
-				showFirstCol := existingTable.ShowFirstColumn
-				showLastCol := existingTable.ShowLastColumn
-				showRowStripes := existingTable.ShowRowStripes
-				showColStripes := existingTable.ShowColumnStripes
-
-				if err := f.DeleteTable(existingTable.Name); err != nil {
-					log.Printf("Could not delete table %s: %s", existingTable.Name, err)
-				}
-
-				table := excelize.Table{
-					Name:              mapping.TableName,
-					Range:             newRange,
-					StyleName:         style,
-					ShowFirstColumn:   showFirstCol,
-					ShowLastColumn:    showLastCol,
-					ShowRowStripes:    showRowStripes,
-					ShowColumnStripes: showColStripes,
-				}
-				if err := f.AddTable(mapping.SheetName, &table); err != nil {
-					log.Printf("Could not create table %s: %s", mapping.TableName, err)
-				}
-			} else {
-				// Create a new table if it doesn't exist
-				table := excelize.Table{Name: mapping.TableName, Range: newRange}
-				if err := f.AddTable(mapping.SheetName, &table); err != nil {
-					log.Printf("Could not create table %s: %s", mapping.TableName, err)
-				}
-			}
 		}
+		if err != nil {
+			log.Printf("Error processing %s: %s", mapping.CSVFile, err)
+			continue
+		}
+
+		
 	}
 
 	// Update linked values
