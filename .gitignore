@@ -9,3 +9,5 @@ bin/
 test/
 debug/
 release/
+.gemini/
+GEMINI.md
