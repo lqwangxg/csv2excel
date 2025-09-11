@@ -4,6 +4,7 @@
 *.log
 *.bak
 *.old
+.gemini/
 .vscode/
 bin/
 test/
